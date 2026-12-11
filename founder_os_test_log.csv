@@ -1,0 +1,7 @@
+Date,#,Workflow,Test case,Expected,Result,Fix / note
+2026-12-10,63,Feedback classification,"Mock sheet: blank row, already-tagged row, 2 new rows, messy model output",Only the 2 new rows tagged; values match the allowed lists,Pass,Normalised 'HIGH' to 'High' as expected
+2026-12-10,63,Feedback classification,GreenLeaf demo: skin-reaction message,Urgency High,Fail,Generator had no client urgent rules; added --urgent option to the skill
+2026-12-10,1,Morning briefing,Mock founder day (Google edition),"Meeting, email, overdue task and goal in brief; email sent; logged",Pass,
+2026-12-10,1,Morning briefing,Mock Notion data (Notion edition),"Done tasks skipped, overdue flagged, decision due picked up, Notion page created",Pass,
+2026-12-10,1,Morning briefing,"Real run on your calendar, Gmail and Notion",One brief page with correct emails and no login codes,Fail,Correct content but page created twice: added duplicate check (v2)
+2026-12-10,3,Task classification,"Mock Sheet and Notion: untagged, tagged and blank tasks",Only untagged tasks get an Area from the list,Pass,

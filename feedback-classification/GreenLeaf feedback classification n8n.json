@@ -1,0 +1,237 @@
+{
+  "name": "GreenLeaf - Feedback classification",
+  "nodes": [
+    {
+      "id": "8b780789-0307-46ae-aad6-6b81d55e872a",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "01d0334f-1306-4d5a-b43b-f61b41725ee6",
+      "name": "Read feedback sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/1hXWs6_e-4cTZe7gkUQP-V8-Z8hJhwv6iGIRv1ylEWyk/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "420921a8-3fd6-4183-8d27-679a5e8af5ab",
+      "name": "Only unclassified",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().filter(i => i.json.Feedback && !i.json.Category);"
+      }
+    },
+    {
+      "id": "95b81074-265b-49d0-882d-e29d01a8cb43",
+      "name": "Claude classifies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"claude-sonnet-5-5\", max_tokens: 300, system: \"You classify customer feedback for GreenLeaf's product team. The product is a D2C skincare brand selling online in India (website, WhatsApp, Instagram, marketplaces).\\nReturn ONLY a JSON object, no other text, with these keys:\\n- category: one of Bug, Product reaction, Delivery, Feature request, UX issue, Pricing, Question, Praise, Other\\n- product_area: one of Cleansers, Moisturisers, Serums, Sunscreen, Website & app, Checkout & payments, Orders & delivery, Returns & refunds, Packaging, Subscriptions, Customer support, Other\\n- sentiment: one of Positive, Neutral, Negative\\n- urgency: one of High, Medium, Low. High = blocks money movement, onboarding or many users, or signals churn. For GreenLeaf, ALWAYS mark High: any skin reaction or allergy, money debited without an order, damaged or leaking deliveries, wrong orders, and suspected counterfeit products. Medium = real pain with a workaround. Low = nice-to-have, praise or simple questions.\\n- summary: what the customer needs, max 12 words, no customer names\\n- feature_request: Yes if the customer asks for something the product does not do, otherwise No\\nIf the feedback is empty or not about the product, use category Other and urgency Low.\", messages: [{ role: 'user', content: 'Source: ' + ($json.Source || 'unknown') + '\\nFeedback: ' + $json.Feedback }] }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 2000
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Anthropic API key"
+        }
+      }
+    },
+    {
+      "id": "ddf9ff13-cc28-47c7-a298-ee5b3e63c80c",
+      "name": "Parse result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const src = $('Only unclassified').all();\nreturn $input.all().map((item, i) => {\n  let text = (item.json.content && item.json.content[0] && item.json.content[0].text) || '{}';\n  text = text.replace(/```json|```/g, '').trim();\n  let r = {};\n  try { r = JSON.parse(text); } catch (e) { r = { category: 'Other', summary: 'Could not classify - check manually', urgency: 'Low' }; }\n  return { json: {\n    'ID': src[i].json.ID,\n    'Category': r.category || 'Other',\n    'Product area': r.product_area || 'Other',\n    'Sentiment': r.sentiment || 'Neutral',\n    'Urgency': r.urgency || 'Low',\n    'Summary': r.summary || '',\n    'Feature request': r.feature_request || 'No'\n  }};\n});"
+      }
+    },
+    {
+      "id": "7577801d-0460-4340-a1fb-7d330e98e941",
+      "name": "Write back to sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/1hXWs6_e-4cTZe7gkUQP-V8-Z8hJhwv6iGIRv1ylEWyk/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "61d84aac-5f18-4273-8c8b-cfe01b45be3c",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -300
+      ],
+      "parameters": {
+        "width": 620,
+        "height": 260,
+        "content": "## GreenLeaf - Feedback classification\n1. Google Sheet tab **Feedback** with headers: ID, Feedback, Category, Product area, Sentiment, Urgency, Summary, Feature request, Date, Source\n2. Paste the sheet URL into both Google Sheets nodes and connect Google\n3. Header Auth credential: name `x-api-key`, value = Anthropic API key\n4. New rows need only ID + Feedback (+ Source). Leave Category empty\n5. Runs every 15 min. Edit lists in 'Claude classifies' to change the taxonomy"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Read feedback sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read feedback sheet": {
+      "main": [
+        [
+          {
+            "node": "Only unclassified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only unclassified": {
+      "main": [
+        [
+          {
+            "node": "Claude classifies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude classifies": {
+      "main": [
+        [
+          {
+            "node": "Parse result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse result": {
+      "main": [
+        [
+          {
+            "node": "Write back to sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
