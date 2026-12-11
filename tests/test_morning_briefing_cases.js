@@ -16,6 +16,8 @@ const BRIEF = 'TOP 3 TODAY\n1. Reply to Priya\nMEETINGS\nNo meetings\nEMAILS TO 
 
 // ---------- helpers ----------
 function fmt(d, f) {
+  if (f.includes("'"))   // quoted text is literal, as in Apps Script's date patterns
+    return f.split(/('(?:[^']|'')*')/).map(s => s.startsWith("'") ? s.slice(1, -1).replace(/''/g, "'") : (s ? fmt(d, s) : '')).join('');
   const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'long' }).formatToParts(d).forEach(x => p[x.type] = x.value);
   const mon = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, month: 'long' }).format(d);
@@ -243,7 +245,31 @@ const CASES = [
     check(ed) { const g = run(ed, { sheets: emptySheets(), mails: [realMail] });
       const o = run(ed, { sheets: emptySheets(), mails: [realMail], config: { AI: 'claude' } }); const c = o.ai[0] || {};
       return [o.errors.length === 0, o.ai.length === 1, c.provider === 'claude', c.body && c.body.model === 'claude-sonnet-5-5',
-        !!g.ai[0] && c.system === g.ai[0].system, o.emails.length === 1]; } }
+        !!g.ai[0] && c.system === g.ai[0].system, o.emails.length === 1]; } },
+  { n: 21, name: 'Overnight meeting: bus 21:10 today to 10:30 tomorrow, plus a normal 10:00 call',
+    expected: 'Overnight one shows "21:10-10:30 (next day, <day date>)"; same-day one stays "10:00-10:30"',
+    check(ed) {
+      const tmr = new Date(NOW + 86400000); tmr.setHours(10, 30, 0, 0);
+      const o = run(ed, { sheets: emptySheets(), events: [ev('Investor call', 10), ev('Bus to Delhi', 21, { start: at(21, 10), end: tmr })] });
+      const m = (o.ai[0] && o.ai[0].data.meetings) || [];
+      const bus = m.find(x => x.title === 'Bus to Delhi') || {}, call = m.find(x => x.title === 'Investor call') || {};
+      return [o.errors.length === 0, bus.time === '21:10-10:30 (next day, ' + fmt(tmr, 'EEE d MMM') + ')', call.time === '10:00-10:30']; } },
+  { n: 22, name: 'AI reply comes back in markdown (**bold**, ## headings)',
+    expected: 'Markdown stripped from the brief; prompt asks for plain text and a Top 3 only from real items',
+    check(ed) { const md = '## TOP 3 TODAY\n1. **Reply to Priya** - payout failed\n## MEETINGS\nNo meetings\n## WATCH OUT\nNone';
+      const o = run(ed, { sheets: emptySheets(), mails: [realMail], aiText: md }); const txt = (o.emails[0] && o.emails[0].text) || '';
+      const sys = (o.ai[0] && o.ai[0].system) || '';
+      return [o.errors.length === 0, !txt.includes('**'), !/^#/m.test(txt), /^TOP 3 TODAY$/m.test(txt), txt.includes('1. Reply to Priya'),
+        /Plain text only/.test(sys), /never fill the list from the company description/.test(sys),
+        ed === 'google' || o.pages[0].children.filter(c => c.type === 'heading_2').length === 3]; } },
+  { n: 23, name: 'Notion template sample rows (Notes start "Example row") (Notion edition)',
+    expected: 'Sample tasks are not sent to the AI; real tasks are',
+    check(ed) { if (ed === 'google') return [true];   // the Sheet edition has no Notion sample rows
+      const o = run(ed, { notion: { [DB.tasks]: [
+        { properties: { Task: N.t('Write Q1 plan'), Status: N.sel('To do'), Due: N.dt(ymd(days(-1))), Notes: N.rt('Example row - delete me') } },
+        nTask('Send investor update', 'To do', ymd(days(-1)), 'Me')] } });
+      const t = (o.ai[0] && o.ai[0].data.tasks) || [];
+      return [o.errors.length === 0, t.length === 1, t[0] && t[0].Task === 'Send investor update']; } }
 ];
 
 // Reusable by other scripts (e.g. a private real-data replay kept outside this repo).

@@ -56,7 +56,7 @@ In `CONFIG`, set `AI: 'claude'` (the model is `CLAUDE_MODEL`, by default `claude
 
 ## Tests
 
-`node tests/test_morning_briefing_cases.js` runs 16 mock cases on both editions, with no network and no keys. Tests T16 to T20 cover this change:
+`node tests/test_morning_briefing_cases.js` runs 19 mock cases on both editions, with no network and no keys. Tests T16 to T20 cover this change:
 
 | Test | Checks |
 | --- | --- |

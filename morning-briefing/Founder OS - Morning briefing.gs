@@ -134,7 +134,7 @@ function collectAll_() {
 
 function buildBriefing_() {
   const c = collectAll_(), missing = c.missing, fit = fitData_(c.data);
-  let text = askAI_(fit.data);
+  let text = askAI_(fit.data).replace(/\*\*/g, '').replace(/^#+\s*/gm, '');   // strip any markdown the AI adds
   const notes = [];
   if (missing.length) notes.push('Note: could not read ' + missing.join('; ') + '. This brief may be incomplete.');
   if (fit.leftOut) notes.push('Note: left out ' + fit.leftOut + ' to fit the free AI size limit.');
@@ -165,7 +165,8 @@ function collectMeetings_() {
   return CalendarApp.getDefaultCalendar().getEvents(start, end)
     .filter(e => e.getMyStatus() !== CalendarApp.GuestStatus.NO)
     .map(e => ({
-      time: e.isAllDayEvent() ? 'All day' : Utilities.formatDate(e.getStartTime(), tz, 'HH:mm') + '-' + Utilities.formatDate(e.getEndTime(), tz, 'HH:mm'),
+      time: e.isAllDayEvent() ? 'All day' : Utilities.formatDate(e.getStartTime(), tz, 'HH:mm') + '-' + Utilities.formatDate(e.getEndTime(), tz,
+        Utilities.formatDate(e.getEndTime(), tz, 'yyyyMMdd') === Utilities.formatDate(e.getStartTime(), tz, 'yyyyMMdd') ? 'HH:mm' : 'HH:mm \'(next day, \'EEE d MMM\')\''),
       title: e.getTitle(),
       attendees: e.getGuestList().slice(0, 8).map(g => g.getEmail()),
       notes: cut_((e.getDescription() || '').replace(/<[^>]+>/g, ' '), 300)
@@ -233,8 +234,8 @@ function openFounderOS_() {
 function briefPrompt_(data) {
   return [
     'You are the chief of staff for ' + data.founder + ', founder of ' + data.company + ' (' + data.company_context + ').',
-    'Write their morning brief from the JSON you are given. Plain text with these exact headings, in this order:',
-    'TOP 3 TODAY - the three things that matter most today, each with one line on why. Pick from overdue/high tasks, important meetings and emails that need a reply.',
+    'Write their morning brief from the JSON you are given. Plain text only: no markdown, no asterisks, no # symbols. Put each of these exact headings on its own line, in this order:',
+    'TOP 3 TODAY - the three things that matter most today, each with one line on why. Pick only from items in the data (overdue/high tasks, meetings, emails that need a reply). If fewer than three qualify, list fewer and say so; never fill the list from the company description.',
     'MEETINGS - each meeting with time, who, and one line of prep (what to decide or ask). Say "No meetings" if none.',
     'EMAILS TO ANSWER - only emails that need the founder personally: investors, customers, team blockers, deadlines. Max 6, one line each with who and what they need. Skip newsletters, receipts and FYIs.',
     'DEADLINES & OVERDUE - tasks due today or overdue, with owner. Also mention any decision whose follow-up date has arrived.',
