@@ -22,7 +22,7 @@ The brief reads a founder's email, so the deciding question was whether the prov
 
 | Provider | Free allowance (11 Dec 2026) | Uses API data for training? | Verdict |
 | --- | --- | --- | --- |
-| **Groq** | Free plan; one brief a day is far below the limits | No by default; Zero Data Retention can be switched on | **Chosen** |
+| **Groq** | Free plan; one brief a day is far below the limits | No; but it stores inputs and outputs for up to 30 days unless Zero Data Retention is on | **Chosen** |
 | Google Gemini (free tier) | Yes; limits vary by model | Yes: free-tier data is used to improve Google's products, and people may review it | Not suitable for client email |
 | Mistral (free plan) | Yes | Yes by default; can be switched off | Risky: depends on each client switching it off |
 | OpenRouter (free models) | 50 requests a day | Depends on the upstream provider; many free ones train | Risky |
@@ -42,11 +42,11 @@ The brief reads a founder's email, so the deciding question was whether the prov
 
 - **Limits can change.** Groq's limits page notes exceptions, and one blog reports a cut planned for 14 Dec 2026 (not confirmed by Groq). Each account's real limits are in console.groq.com under Settings → Limits.
 - **Brief quality is not yet checked.** The tests use a canned reply, so they check what is sent, filtered, saved and emailed, not how well `gpt-oss-120b` writes, especially from Hindi or Hinglish emails. The first real `previewBriefing` run will check this.
-- **Data still leaves Google.** Calendar titles, email subjects and snippets, and tasks go to Groq. Each client should turn on Zero Data Retention. Login and verification-code emails are filtered out before anything is sent.
+- **Data still leaves Google.** Calendar titles, email subjects and snippets, and tasks go to Groq. By default Groq may store inputs and outputs for up to 30 days for reliability and compliance. Each client should turn on Zero Data Retention. Login and verification-code emails are filtered out before anything is sent.
 
 ## Setup for a client (Groq)
 
-1. At console.groq.com, open **API Keys** and create a key. Then open **Settings → Data Controls** and turn on **Zero Data Retention**.
+1. At console.groq.com, open **API Keys** and create a key. Then open **Settings → Data Controls** and turn on **Global ZDR**. It is off by default. It also switches off Batch and Fine-tuning, which the brief doesn't use. The minimum is **Inference APIs ZDR**. Reload the page and check it shows Enabled.
 2. In the Apps Script project, open **Project Settings → Script properties** and add `GROQ_API_KEY` with that key. Never paste a key into the code.
 3. Run `dryRunBriefing`. It makes no AI call and shows what would be sent. Then run `previewBriefing`, which writes the brief to the log without sending it. If both look right, run `turnOnDailyBrief`.
 
