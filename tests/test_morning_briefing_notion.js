@@ -15,6 +15,6 @@ global.UrlFetchApp={fetch:(u,o)=>{
   if(u.includes('/query')){const id=u.split('databases/')[1].split('/')[0];return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({results:db[id],has_more:false})};}
   if(u.endsWith('/pages')){created=JSON.parse(o.payload);return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({url:'https://notion.so/x'})};}
 }};
-eval(code+';CONFIG.SKIP_WEEKENDS=false;sendMorningBriefing();'); // weekend skip off so this test runs any day
+eval(code+';CONFIG.SKIP_WEEKENDS=false;CONFIG.AI="claude";sendMorningBriefing();'); // weekend skip off so this test runs any day; Claude path (Groq is covered in test_morning_briefing_cases.js)
 console.log('tasks',claude.tasks.length,claude.tasks[0].Task,'overdue',claude.tasks[0].overdue,'| goals',claude.goals.length,'| decisions due',claude.decisions_to_follow_up.map(d=>d.Decision));
 console.log('notion page blocks',created.children.length,created.children[0].type,created.properties.Brief.title[0].text.content,'| email link',sent.html.includes('Open in Notion'));

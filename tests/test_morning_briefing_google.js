@@ -11,7 +11,7 @@ global.SpreadsheetApp={openById:()=>({getSheetByName:n=>({getDataRange:()=>({get
 global.CalendarApp={GuestStatus:{NO:'NO'},getDefaultCalendar:()=>({getEvents:()=>[{getMyStatus:()=>'YES',isAllDayEvent:()=>false,getStartTime:()=>d(10,0),getEndTime:()=>d(10,30),getTitle:()=>'Investor call - Sequoia Surge',getGuestList:()=>[{getEmail:()=>'a@vc.com'}],getDescription:()=>'<b>Q4 numbers</b>'}]})};
 global.GmailApp={search:()=>[{getMessages:()=>[{getFrom:()=>'Priya <p@customer.com>',getPlainBody:()=>'Hi, our payout   failed again'}],getFirstMessageSubject:()=>'Payout failed',isUnread:()=>true,hasStarredMessages:()=>false}],sendEmail:(to,s,t,o)=>sent={to,s,html:o.htmlBody}};
 global.UrlFetchApp={fetch:(u,o)=>{sentPayload=JSON.parse(o.payload);return{getResponseCode:()=>200,getContentText:()=>JSON.stringify({content:[{text:"TOP 3 TODAY\n1. Investor update <overdue>\nMEETINGS\n10:00 Sequoia\nWATCH OUT\nMRR at risk"}]})}}};
-eval(code+';CONFIG.SKIP_WEEKENDS=false;sendMorningBriefing();'); // weekend skip off so this test runs any day
+eval(code+';CONFIG.SKIP_WEEKENDS=false;CONFIG.AI="claude";sendMorningBriefing();'); // weekend skip off so this test runs any day; Claude path (Groq is covered in test_morning_briefing_cases.js)
 const data=JSON.parse(sentPayload.messages[0].content);
 console.log('meetings',data.meetings.length,data.meetings[0].notes.trim(),'| emails',data.emails.length,data.emails[0].snippet,'| open tasks',data.tasks.length,'overdue:',data.tasks.map(t=>t.overdue),'| goals',data.goals.length);
 console.log('sent to',sent.to,'| html has heading:',sent.html.includes('<h3'),'| escaped:',sent.html.includes('&lt;overdue&gt;'),'| logged:',!!appended);
